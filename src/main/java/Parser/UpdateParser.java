@@ -8,6 +8,7 @@ import entity.SelectQuery;
 import entity.UpdateQuery;
 import entity.ast.Expression;
 
+import java.time.LocalDateTime;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Deque;
@@ -53,13 +54,15 @@ public class UpdateParser extends SqlParser {
                 case SET:
                     if(tokens.get(i).equalsIgnoreCase("where")){
                         state = State.WHERE;
+                    } else {
+
+                        columns.add(tokens.get(i));
+                        i++;
+                        i++;
+                        values.add(tokens.get(i));
+
+
                     }
-
-                    columns.add(tokens.get(i));
-                    i++;
-                    i++;
-                    values.add(tokens.get(i));
-
                     break;
 
                 case WHERE:
@@ -86,6 +89,7 @@ public class UpdateParser extends SqlParser {
 
         query.setTable(table);
         query.setColumns(columns);
+        query.setValues(values);
 
         Executor executor = new Executor();
         try {
@@ -95,6 +99,12 @@ public class UpdateParser extends SqlParser {
         }
 
         return 1;
+    }
+
+    public static void main(String[] args) {
+        LocalDateTime now = LocalDateTime.now();
+        UpdateParser sp = new UpdateParser();
+        System.out.println(sp.operation("update check set time = " + now + " where id = 1"));
     }
 
 }

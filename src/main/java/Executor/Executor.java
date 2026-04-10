@@ -63,9 +63,17 @@ public class Executor {
                     if(row.get(query.getColumns().get(i)) != null){
                         row.put(query.getColumns().get(i),query.getValues().get(i));
                     }
-                    result.add(row);
+
                 }
             }
+            else if(query.getExpression().evaluate(row)){
+                for(int i = 0; i < query.getColumns().size(); i++){
+                    if(row.get(query.getColumns().get(i)) != null){
+                        row.put(query.getColumns().get(i),query.getValues().get(i));
+                    }
+                }
+            }
+            result.add(row);
         }
         storage.saveTable(query.getTable(), result);
 

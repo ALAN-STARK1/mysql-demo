@@ -1,8 +1,16 @@
 package Executor;
 
+import Parser.DeleteParser;
+import Parser.InsertParser;
+import Parser.SelectParser;
+import Parser.UpdateParser;
 import Storage.JsonStorageEngine;
 import dto.Row;
 import entity.*;
+import entity.command.DeleteCommand;
+import entity.command.InsertCommand;
+import entity.command.UpdateCommand;
+import service.TransactionManager;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -12,72 +20,38 @@ import java.util.List;
 
 public class Executor {
 
-    private TransactionManager txManager = new TransactionManager();
     private JsonStorageEngine storage = new JsonStorageEngine();
+    private TransactionManager tx = new TransactionManager();
 
-    public void executeInsert(InsertQuery query) {
-        storage.insert(query);
+    public void executeInsert(String sql) {
+        InsertParser parser = new InsertParser();
+        InsertQuery insertQuery = (InsertQuery)parser.operation(sql);
+        tx.execute(new InsertCommand(storage,insertQuery));
     }
 
-    public List<Row> executeSelect(SelectQuery query) throws Exception {
-        JsonStorageEngine storage = new JsonStorageEngine();
-        List<Row> tableData = storage.loadTable(query.getTable());
-        List<Row> result = new ArrayList<>();
 
-        for (Row row : tableData) {
-            //没有WHERE
-            if(query.getExpression() == null){
-                result.add(row);
-            }
-
-            //有WHERE
-            else if(query.getExpression().evaluate(row)){
-                result.add(row);
-            }
-        }
-        return result;
+    public List<Row> executeSelect(String sql) {
+        SelectParser parser = new SelectParser();
+        SelectQuery selectQuery = (SelectQuery)parser.operation(sql);
+        return storage.selectQuery(selectQuery);
     }
 
-    public List<Row> executeDelete(DeleteQuery query) throws Exception {
 
-        List<Row> tableData = storage.loadTable(query.getTable());
-        List<Row> result = new ArrayList<>();
-        //感觉这里后续要优化，毕竟删除总不能是直接查询所有数据再删除吧
-        for (Row row : tableData) {
-            //没有WHERE
-            if(!query.getExpression().evaluate(row)){
-                result.add(row);
-            }
-        }
-        storage.saveTable(query.getTable(), result);
-        return result;
+
+    public void executeDelete(String sql)  {
+        DeleteParser parser = new DeleteParser();
+        DeleteQuery deleteQuery = (DeleteQuery)parser.operation(sql);
+        tx.execute(new DeleteCommand(storage,deleteQuery));
     }
 
-    public List<Row> executeUpdate(UpdateQuery query) throws Exception {
-        List<Row> tableData = storage.loadTable(query.getTable());
-        List<Row> result = new ArrayList<>();
+    public void executeUpdate(String sql) {
+        UpdateParser parser = new UpdateParser();
+        UpdateQuery updateQuery = (UpdateQuery)parser.operation(sql);
+        tx.execute(new UpdateCommand(storage,updateQuery));
+    }
 
-        for (Row row : tableData) {
-            if(query.getExpression() == null){
-                for(int i = 0; i < query.getColumns().size(); i++){
-                    if(row.get(query.getColumns().get(i)) != null){
-                        row.put(query.getColumns().get(i),query.getValues().get(i));
-                    }
-
-                }
-            }
-            else if(query.getExpression().evaluate(row)){
-                for(int i = 0; i < query.getColumns().size(); i++){
-                    if(row.get(query.getColumns().get(i)) != null){
-                        row.put(query.getColumns().get(i),query.getValues().get(i));
-                    }
-                }
-            }
-            result.add(row);
-        }
-        storage.saveTable(query.getTable(), result);
-
-        return result;
+    public void rollback(){
+        tx.rollback();
     }
 
     //WHERE 过滤

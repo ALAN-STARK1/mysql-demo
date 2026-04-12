@@ -2,10 +2,7 @@ package Parser;
 
 import Executor.Executor;
 import Tokenizer.Tokenizer;
-import entity.Condition;
-import entity.DeleteQuery;
-import entity.SelectQuery;
-import entity.UpdateQuery;
+import entity.*;
 import entity.ast.Expression;
 
 import java.time.LocalDateTime;
@@ -21,7 +18,7 @@ public class UpdateParser extends SqlParser {
     }
 
     @Override
-    public int operation(String sql) {
+    public Query operation(String sql) {
 
         List<String> tokens = Tokenizer.tokenize(sql);
 
@@ -91,20 +88,9 @@ public class UpdateParser extends SqlParser {
         query.setColumns(columns);
         query.setValues(values);
 
-        Executor executor = new Executor();
-        try {
-            System.out.println(executor.executeUpdate(query));
-        } catch (Exception e) {
-            throw new RuntimeException(e);
-        }
 
-        return 1;
+        return query;
     }
 
-    public static void main(String[] args) {
-        LocalDateTime now = LocalDateTime.now();
-        UpdateParser sp = new UpdateParser();
-        System.out.println(sp.operation("update check set time = " + now + " where id = 1"));
-    }
 
 }

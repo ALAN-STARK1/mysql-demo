@@ -5,9 +5,8 @@ import lombok.Data;
 import java.util.List;
 
 @Data
-public class InsertQuery {
+public class InsertQuery extends Query {
 
-    private String table;
     private List<String> column;
     private List<String> value;
 

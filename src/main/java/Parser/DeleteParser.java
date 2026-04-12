@@ -3,6 +3,7 @@ package Parser;
 import Executor.Executor;
 import Tokenizer.Tokenizer;
 import entity.DeleteQuery;
+import entity.Query;
 import entity.ast.Expression;
 
 import java.util.ArrayList;
@@ -18,7 +19,7 @@ public class DeleteParser extends SqlParser {
 
 
     @Override
-    public int operation(String sql) {
+    public Query operation(String sql) {
 
         List<String> tokens = Tokenizer.tokenize(sql);
         DeleteQuery query = new DeleteQuery();
@@ -71,22 +72,12 @@ public class DeleteParser extends SqlParser {
         query.setTable(table);
         query.setColumns(column);
 
-        Executor executor = new Executor();
-        try {
-            System.out.println(executor.executeDelete(query));
-        } catch (Exception e) {
-            throw new RuntimeException(e);
-        }
         System.out.println("表："  + query.getTable());
         System.out.println("列： " + query.getColumns());
 
 
-        return 0;
+        return query;
     }
 
-    public static void main(String[] args) {
-        DeleteParser parser = new DeleteParser();
-        parser.operation("delete state from check where id = 1");
-    }
 
 }

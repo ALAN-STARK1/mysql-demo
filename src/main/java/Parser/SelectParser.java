@@ -3,16 +3,13 @@ package Parser;
 import Executor.Executor;
 import Tokenizer.Tokenizer;
 import dto.Row;
-import entity.Condition;
-import entity.DeleteQuery;
-import entity.InsertQuery;
-import entity.SelectQuery;
+import entity.*;
 import entity.ast.Expression;
-import service.SqlParser;
+
 
 import java.util.*;
 
-public class SelectParser extends SqlParser {
+public class SelectParser extends Parser.SqlParser {
 
 
     enum State {
@@ -20,12 +17,12 @@ public class SelectParser extends SqlParser {
     }
 
     @Override
-    public int operation(String sql) {
+    public Query operation(String sql) {
 
         List<String> tokens = Tokenizer.tokenize(sql);
 
 
-        DeleteQuery query = new DeleteQuery();
+        SelectQuery query = new SelectQuery();
         
         State state = State.START;
         String table = "";
@@ -82,21 +79,10 @@ public class SelectParser extends SqlParser {
         query.setTable(table);
         query.setColumns(columns);
 
-        Executor executor = new Executor();
-        try {
-            System.out.println(executor.executeDelete(query));
-        } catch (Exception e) {
-            throw new RuntimeException(e);
-        }
-
-        return 1;
+        return query;
     }
 
 
 
-    public static void main(String[] args) throws Exception {
-        SelectParser sp = new SelectParser();
-        System.out.println(sp.operation("select id,name from user where id = 1 AND name = jack"));
-    }
 
 }

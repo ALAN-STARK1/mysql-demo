@@ -1,5 +1,7 @@
 package Parser;
 
+import entity.Query;
+
 public abstract class SqlParser implements CommandLine {
-    public abstract int operation(String sql);
+    public abstract Query operation(String sql);
 }

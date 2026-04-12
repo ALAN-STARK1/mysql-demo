@@ -3,18 +3,15 @@ package Parser;
 import Executor.Executor;
 import Tokenizer.Tokenizer;
 import entity.InsertQuery;
-import entity.SelectQuery;
-import service.SqlParser;
+import entity.Query;
+
 
 import java.util.ArrayList;
-import java.util.Arrays;
+
 import java.util.List;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
-import static constant.ResponseConstant.OK;
 
-public class InsertParser extends SqlParser {
+public class InsertParser extends Parser.SqlParser {
 
     enum State {
         START,INSERT,INTO,TABLE,VALUES
@@ -22,7 +19,7 @@ public class InsertParser extends SqlParser {
 
 
     @Override
-    public int operation(String sql) {
+    public Query operation(String sql) {
 
         List<String> tokens = Tokenizer.tokenize(sql);
 
@@ -72,18 +69,14 @@ public class InsertParser extends SqlParser {
         query.setColumn(column);
         query.setValue(values);
 
-        Executor executor = new Executor();
-        executor.executeInsert(query);
+//        Executor executor = new Executor();
+//        executor.executeInsert(query);
         System.out.println("表："  + query.getTable());
         System.out.println("列： " + query.getColumn());
         System.out.println("值：" + query.getValue());
 
 
-        return 1;
+        return query;
     }
 
-    public static void main(String[] args) {
-        InsertParser parser = new InsertParser();
-        System.out.println(parser.operation("INSERT INTO check(id,time) VALUES (1,20:51)"));
-    }
 }

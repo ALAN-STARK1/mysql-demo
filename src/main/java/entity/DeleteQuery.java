@@ -6,9 +6,17 @@ import lombok.Data;
 import java.util.List;
 
 @Data
-public class DeleteQuery {
-    private String table;
+public class DeleteQuery extends Query {
     private List<String> columns;
-    Expression expression;
+    private Expression expression;
 
+    public DeleteQuery() {
+
+    }
+
+    public DeleteQuery(String table, List<String> columns, Expression expression) {
+        this.table = table;
+        this.columns = columns;
+        this.expression = expression;
+    }
 }

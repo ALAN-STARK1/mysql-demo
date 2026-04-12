@@ -6,10 +6,9 @@ import lombok.Data;
 import java.util.List;
 
 @Data
-public class SelectQuery {
+public class SelectQuery extends Query {
     List<String> columns;
     String table;
-    String where;
     Expression expression;
 
 }

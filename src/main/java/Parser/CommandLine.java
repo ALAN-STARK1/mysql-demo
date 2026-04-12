@@ -1,5 +1,7 @@
 package Parser;
 
-public interface CommandLine {
-    int operation(String sql);
+import entity.Query;
+
+public interface CommandLine{
+    Query operation(String sql);
 }

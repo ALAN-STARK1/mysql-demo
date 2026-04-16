@@ -1,20 +1,7 @@
 [ {
-  "id" : "2",
-  "name" : "JACK"
+  "name" : "wanggaopeng",
+  "id" : "4"
 }, {
-  "id" : "1",
-  "name" : "LILI"
-}, {
-  "age" : "18",
-  "id" : "7",
-  "name" : "LUCY"
-}, {
-  "age" : "20",
-  "id" : "8",
-  "name" : "DAVID"
-}, {
-  "age" : "22",
-  "email" : "rose@qq.com",
-  "id" : "9",
-  "name" : "ROSE"
+  "name" : "wanggaopeng",
+  "id" : "4"
 } ]

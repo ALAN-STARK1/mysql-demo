@@ -13,7 +13,7 @@ class MysqlDemoApplicationTests {
 
     @Test
     void testindex() {
-        System.out.println(indexManager.search("user","id","2"));
+        System.out.println(indexManager.search("user","id",">","2"));
     }
 
 }

@@ -12,6 +12,7 @@ import org.example.mysqldemo.entity.SelectQuery;
 import org.example.mysqldemo.entity.UpdateQuery;
 import org.example.mysqldemo.entity.ast.ConditionNode;
 import jakarta.annotation.PostConstruct;
+import org.example.mysqldemo.index.Index;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Repository;
 
@@ -55,7 +56,7 @@ public class JsonStorageEngine {
         }
     }
 
-    public void saveIndex(Map<String, Map<String, TreeMap<Object,List<String>>>> indexes){
+    public void saveIndex(Map<String, Map<String, Index>> indexes){
 
         File dir = new File(DATA_DIR);
 
@@ -87,7 +88,7 @@ public class JsonStorageEngine {
 
            //填写一个新行
            Row row = new Row();
-            Map<String, Map<String,TreeMap<Object,List<String>>>> indexes = indexManager.getIndexes();
+            Map<String, Map<String, Index>> indexes = indexManager.getIndexes();
            for(int i = 0; i < columns.size(); i++ ){
 
                row.put(columns.get(i),values.get(i));
@@ -175,7 +176,7 @@ public class JsonStorageEngine {
         //判断ast是否适合索引查找
         if(query.getExpression() != null && query.getExpression() instanceof ConditionNode){
             ConditionNode node = (ConditionNode) query.getExpression();
-            List<String> searched = indexManager.search(query.getTable(), node.getColumn(), node.getValue());
+            List<String> searched = indexManager.search(query.getTable(), node.getColumn(),node.getOperator(), node.getValue());
             if(searched != null){
                 //从数据库中搜索出所有索引对应数据
                 List<Row> rows = loadTable(query.getTable());
@@ -239,7 +240,7 @@ public class JsonStorageEngine {
                         //存入新数据
                         row.put(column,value);
                         //索引更新
-                        indexManager.updateIndex(query.getTable(), oldRow,row);
+                        indexManager.update(query.getTable(), oldRow,row);
                     }
                 }
             }

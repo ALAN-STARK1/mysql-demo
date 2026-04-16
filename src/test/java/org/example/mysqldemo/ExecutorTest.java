@@ -15,8 +15,7 @@ public class ExecutorTest {
 
     @Test
     public void testInsert() {
-//        executor.executeInsert("INSERT INTO User(id,name) VALUES (1,LILI)");
-        executor.executeInsert("INSERT INTO user(id,name,age,email) VALUES (9,ROSE,22,rose@qq.com)");
+        executor.executeInsert("INSERT INTO user(id,name) VALUES (4,wanggaopeng)");
 
     }
 

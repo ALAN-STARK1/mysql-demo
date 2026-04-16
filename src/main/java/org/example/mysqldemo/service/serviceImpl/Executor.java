@@ -5,6 +5,7 @@ import org.example.mysqldemo.Parser.DeleteParser;
 import org.example.mysqldemo.Parser.InsertParser;
 import org.example.mysqldemo.Parser.SelectParser;
 import org.example.mysqldemo.Parser.UpdateParser;
+import org.example.mysqldemo.index.Index;
 import org.example.mysqldemo.service.IndexManager;
 import org.example.mysqldemo.service.JsonStorageEngine;
 import org.example.mysqldemo.dto.Row;
@@ -18,8 +19,10 @@ import org.example.mysqldemo.entity.command.UpdateCommand;
 import org.example.mysqldemo.service.TransactionManager;
 import org.springframework.stereotype.Service;
 
+import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
-
+import java.util.Map;
 
 
 @Service
@@ -35,15 +38,43 @@ public class Executor {
     public void executeInsert(String sql) {
         InsertParser parser = new InsertParser();
         InsertQuery insertQuery = (InsertQuery)parser.operation(sql);
+        Map<String,Map<String, Index>> indexes = indexManager.getIndexes();
+        //查询是否在索引能够找到列
+        if(indexes.containsKey(insertQuery.getTable() ) ) {
+            String id = null;
+            for( int i = 0; i < insertQuery.getColumn().size();i++) {
+                String column = insertQuery.getColumn().get(i);
+                //获取id,
+                // todo限制了传入id必须在最前面的属性,后期可能要修改
+                if(column.equals("id")) {
+                    id = insertQuery.getValue().get(i);
+                    break;
+                }
+                if(indexes.get(insertQuery.getTable()).containsKey(column)){
+                    //查询原索引列表中是否存在对应值
+                    //如果有，就添加到集合中
+                    //否则就新建一个indexes集合并添加到列表中
+                    List<String> res = indexes.get(insertQuery.getTable()).get(column).getBuckets().get(insertQuery.getValue());
+                    if(res == null) {
+                        res = new ArrayList<>();
+                    }
+                    res.add(id);
+                    //插入列到索引
+                    indexes.get(insertQuery.getTable()).get(column).getBuckets().put(insertQuery.getValue(), res);
+                }
+            }
+
+        }
         tx.execute(new InsertCommand(storage,insertQuery));
         storage.saveIndex(indexManager.getIndexes());
     }
 
 
+
     public List<Row> executeSelect(String sql) {
         SelectParser parser = new SelectParser();
         SelectQuery selectQuery = (SelectQuery)parser.operation(sql);
-        storage.saveIndex(indexManager.getIndexes());
+//        storage.saveIndex(indexManager.getIndexes());
         return storage.selectQuery(selectQuery);
     }
 
@@ -63,8 +94,14 @@ public class Executor {
         storage.saveIndex(indexManager.getIndexes());
     }
 
-    public void rollback(){
+    public void rollback() {
         tx.rollback();
+    }
+
+    public void createIndex(String table,String column) {
+        List<Row> rows = executeSelect("SELECT " + column + " FROM " + table);
+        indexManager.createIndex(table,column,rows);
+        storage.saveIndex(indexManager.getIndexes());
     }
 
 

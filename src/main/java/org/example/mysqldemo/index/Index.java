@@ -1,12 +1,13 @@
 package org.example.mysqldemo.index;
 
 import lombok.Data;
+import lombok.RequiredArgsConstructor;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.SortedMap;
 import java.util.TreeMap;
 
+@RequiredArgsConstructor
 @Data
 public class Index {
 
@@ -17,6 +18,8 @@ public class Index {
     public Index(String column) {
         this.column = column;
     }
+
+
 
     public void insert(Object value,String rowId){
         buckets.putIfAbsent(value,new ArrayList<>());
@@ -37,8 +40,42 @@ public class Index {
 
     }
 
-    public List<String> search(Object value){
-        return buckets.getOrDefault(value,new ArrayList<>());
+    public List<String> search(String operator,Object value){
+
+        List<String> result = new ArrayList<>();
+
+        switch (operator){
+
+            case "=":
+                return buckets.getOrDefault(value,new ArrayList<>());
+
+            case ">":
+                for(List<String> ids : buckets.tailMap(value,false).values()){
+                    result.addAll(ids);
+                }
+                break;
+
+            case ">=":
+                for(List<String> ids : buckets.tailMap(value,true).values()){
+                    result.addAll(ids);
+                }
+                break;
+
+            case "<":
+                for(List<String> ids : buckets.headMap(value,false).values()){
+                    result.addAll(ids);
+                }
+                break;
+
+            case "<=":
+                for(List<String> ids : buckets.headMap(value,true).values()){
+                    result.addAll(ids);
+                }
+                break;
+
+        }
+
+        return result;
     }
 
 }

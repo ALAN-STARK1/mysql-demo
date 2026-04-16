@@ -15,9 +15,6 @@ import java.util.*;
 public class IndexManager {
 
 
-
-
-
     private Map<String,Map<String, Index>> indexes = new HashMap<>();
 
     public void createIndex(String table,String column,List<Row> rows){
@@ -34,7 +31,7 @@ public class IndexManager {
         indexes.get(table).put(column,index);
     }
 
-    public List<String> search(String table,String column,Object value){
+    public List<String> search(String table,String column,String operator,Object value){
         if(!indexes.containsKey(table)){
             return null;
         }
@@ -43,7 +40,7 @@ public class IndexManager {
             return null;
         }
 
-        return indexes.get(table).get(column).search(value);
+        return indexes.get(table).get(column).search(operator,value);
 
     }
 

@@ -23,6 +23,8 @@ public class ExpressionSearcher {
 
     public Set<String> search(String table, Expression expr) {
 
+        if(expr==null) return null;
+
         if (expr instanceof ConditionNode node) {
             return searchCondition(table,node);
         }
@@ -30,6 +32,15 @@ public class ExpressionSearcher {
         if (expr instanceof AndNode node) {
             Set<String> left = search(table,node.getLeft());
             Set<String> right = search(table,node.getRight());
+            if(left == null && right == null) {
+                return null;
+            }
+            else if(left == null) {
+                return right;
+            }
+            else if(right == null){
+                return left;
+            }
             left.retainAll(right);
             return left;
         }
@@ -37,6 +48,7 @@ public class ExpressionSearcher {
         if (expr instanceof OrNode node) {
             Set<String> left = search(table,node.getLeft());
             Set<String> right = search(table,node.getRight());
+            if(left==null || right==null) return null;
             left.addAll(right);
             return left;
         }
@@ -46,10 +58,16 @@ public class ExpressionSearcher {
 
 
     private Set<String> searchCondition(String table,ConditionNode node) {
+        //获取条件值
         String column = node.getColumn();
         Object value = ObjectConverter.converter(node.getValue());
         String op =  node.getOperator();
-        TreeMap<Object,List<String>> indexTree = indexManager.getIndex(table, column);
+        TreeMap<Object, List<String>> indexTree = new TreeMap<>();
+        if(!indexManager.getIndexes().get(table).containsKey(column)){
+            return null;
+        }
+
+        indexTree = indexManager.getIndex(table, column);
 
         Set<String> result = new HashSet<>();
 

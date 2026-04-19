@@ -144,7 +144,7 @@ public class JsonStorageEngine {
         //todo 回滚插入命令
         List<Row> tableData = loadTable(query.getTable());
         List<Row> result = new ArrayList<>();
-        List<Row>  deletedData = new ArrayList<>();
+        List<Row> deletedData = new ArrayList<>();
 
         //感觉这里后续要优化，毕竟删除总不能是直接查询所有数据再删除吧
         for (Row row : tableData) {

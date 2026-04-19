@@ -79,14 +79,30 @@ public class Executor {
         //查询是否在索引能够找到列
         String table = selectQuery.getTable();
         Expression expression = selectQuery.getExpression();
-        List<String> ids = new ArrayList<>(expressionSearcher.search(table,expression));
+        Set<String> ids = expressionSearcher.search(table,expression);
+        //第一次索引筛选后的数据
+        List<Row> candidates = null;
 
-        if(!ids.isEmpty()) {
-            return storage.selectQueryByIndex(selectQuery.getTable(), ids);
+        if(ids != null) {
+            candidates = storage.selectQueryByIndex(selectQuery.getTable(), new ArrayList<>(ids));
+        } else{
+            candidates = storage.selectQuery(selectQuery);
         }
 
+        //二次过滤
 
-        return storage.selectQuery(selectQuery);
+        if(expression == null){
+            return candidates;
+        }
+
+        List<Row> finalResult = new ArrayList<>();
+        for(Row row : candidates) {
+            if(expression.evaluate(row)) {
+                finalResult.add(row);
+            }
+        }
+
+       return finalResult;
     }
 
 

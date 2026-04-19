@@ -31,6 +31,7 @@ public class IndexManager {
         indexes.get(table).put(column,index);
     }
 
+    //expression条件查询
     public List<String> search(String table,String column,String operator,Object value){
         if(!indexes.containsKey(table)){
             return null;
@@ -92,4 +93,7 @@ public class IndexManager {
 
     }
 
+    public TreeMap<Object, List<String>> getIndex(String table, String column) {
+        return indexes.get(table).get(column).getBuckets();
+    }
 }

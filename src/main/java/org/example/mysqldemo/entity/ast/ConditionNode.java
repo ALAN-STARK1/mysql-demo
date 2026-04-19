@@ -3,6 +3,9 @@ package org.example.mysqldemo.entity.ast;
 import org.example.mysqldemo.dto.Row;
 import lombok.Data;
 
+import java.util.HashSet;
+import java.util.Set;
+
 @Data
 public class ConditionNode implements Expression {
     private String column;
@@ -37,4 +40,7 @@ public class ConditionNode implements Expression {
         return false;
 
     }
+
+
+
 }

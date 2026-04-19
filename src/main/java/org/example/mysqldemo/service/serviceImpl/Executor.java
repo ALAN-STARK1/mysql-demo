@@ -5,6 +5,7 @@ import org.example.mysqldemo.Parser.DeleteParser;
 import org.example.mysqldemo.Parser.InsertParser;
 import org.example.mysqldemo.Parser.SelectParser;
 import org.example.mysqldemo.Parser.UpdateParser;
+import org.example.mysqldemo.entity.ast.Expression;
 import org.example.mysqldemo.index.Index;
 import org.example.mysqldemo.service.IndexManager;
 import org.example.mysqldemo.service.JsonStorageEngine;
@@ -19,10 +20,7 @@ import org.example.mysqldemo.entity.command.UpdateCommand;
 import org.example.mysqldemo.service.TransactionManager;
 import org.springframework.stereotype.Service;
 
-import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
+import java.util.*;
 
 
 @Service
@@ -34,6 +32,8 @@ public class Executor {
     private final IndexManager indexManager;
 
     private final TransactionManager tx;
+
+    private final ExpressionSearcher expressionSearcher;
 
     public void executeInsert(String sql) {
         InsertParser parser = new InsertParser();
@@ -58,7 +58,10 @@ public class Executor {
                     if(res == null) {
                         res = new ArrayList<>();
                     }
-                    res.add(id);
+                    if(!res.contains(id)) {
+                        res.add(id);
+                    }
+
                     //插入列到索引
                     indexes.get(insertQuery.getTable()).get(column).getBuckets().put(insertQuery.getValue(), res);
                 }
@@ -70,11 +73,19 @@ public class Executor {
     }
 
 
-
     public List<Row> executeSelect(String sql) {
         SelectParser parser = new SelectParser();
         SelectQuery selectQuery = (SelectQuery)parser.operation(sql);
-//        storage.saveIndex(indexManager.getIndexes());
+        //查询是否在索引能够找到列
+        String table = selectQuery.getTable();
+        Expression expression = selectQuery.getExpression();
+        List<String> ids = new ArrayList<>(expressionSearcher.search(table,expression));
+
+        if(!ids.isEmpty()) {
+            return storage.selectQueryByIndex(selectQuery.getTable(), ids);
+        }
+
+
         return storage.selectQuery(selectQuery);
     }
 

@@ -5,8 +5,8 @@ import lombok.Data;
 
 @Data
 public class AndNode implements Expression {
-    Expression left;
-    Expression right;
+    private Expression left;
+    private Expression right;
 
     public AndNode(Expression left, Expression right) {
         this.left = left;

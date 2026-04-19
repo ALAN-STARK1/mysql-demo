@@ -169,7 +169,22 @@ public class JsonStorageEngine {
         return result;
     }
 
+    //通过索引id查找列
+    public List<Row> selectQueryByIndex(String table,List<String> ids){
 
+        List<Row> tableData = loadTable(table);
+        List<Row> result = new ArrayList<>();
+        for (Row row : tableData) {
+            for(String id : ids){
+                if(row.get("id").equals(id)){
+                    result.add(row);
+                }
+            }
+        }
+        return result;
+    }
+
+    //通过搜索条件查找
     public List<Row> selectQuery(SelectQuery query) {
 
         List<Row> result = new ArrayList<>();
@@ -208,6 +223,7 @@ public class JsonStorageEngine {
                 result.add(row);
             }
         }
+
         return result;
     }
 

@@ -1,6 +1,6 @@
 package org.example.mysqldemo.entity.command;
 
-import org.example.mysqldemo.service.JsonStorageEngine;
+import org.example.mysqldemo.service.Repository.JsonStorageEngine;
 import org.example.mysqldemo.entity.UpdateQuery;
 
 public class UpdateCommand implements Command {

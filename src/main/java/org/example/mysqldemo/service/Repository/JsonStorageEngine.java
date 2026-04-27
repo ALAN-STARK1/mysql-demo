@@ -1,4 +1,4 @@
-package org.example.mysqldemo.service;
+package org.example.mysqldemo.service.Repository;
 
 
 import lombok.RequiredArgsConstructor;
@@ -13,7 +13,7 @@ import org.example.mysqldemo.entity.UpdateQuery;
 import org.example.mysqldemo.entity.ast.ConditionNode;
 import jakarta.annotation.PostConstruct;
 import org.example.mysqldemo.index.Index;
-import org.springframework.beans.factory.annotation.Autowired;
+import org.example.mysqldemo.service.IndexManager;
 import org.springframework.stereotype.Repository;
 
 import java.io.File;

@@ -34,7 +34,7 @@ public class BPlusTree<K extends Comparable<K>,V> {
                 child = internal.getChildren().get(poi);
             }
             else{
-                poi = -poi - 1;
+                poi = - poi - 1;
                 //定位到下一层
                 child = internal.getChildren().get(poi);
             }
@@ -65,6 +65,73 @@ public class BPlusTree<K extends Comparable<K>,V> {
         }
 
 
+
+    }
+
+    /**
+     * 根据键值删除节点索引数据
+     * @param node 根节点
+     * @param key 列名对应值
+     * @param value 索引id
+     */
+    public void deleteValue(Node<K,V> node,K key, V value){
+        //查找叶子节点
+
+        Node<K,V> child = node;
+        //获取到定位的子节点
+        while(!child.isLeaf()){
+
+            InternalNode<K,V> internal = (InternalNode<K,V>) child;
+
+            //定位节点插入位置
+            int poi = Collections.binarySearch(node.getKeys(),key);
+
+            //如果key存在
+            if(poi >= 0){
+                poi++;
+                child = internal.getChildren().get(poi);
+            }
+            else{
+                poi = - poi - 1;
+                //定位到下一层
+                child = internal.getChildren().get(poi);
+            }
+        }
+
+
+        if(child.isLeaf()){
+            LeafNode<K,V> leaf =  (LeafNode<K,V>) node;
+            int poi = Collections.binarySearch(node.getKeys(),key);
+            // 把RowID加入List
+            if(poi >= 0){
+                if(leaf.getValues().get(poi).contains(value)){
+
+                }
+                for(int i = 0;i < leaf.getValues().get(poi).size();i++){
+                    V v = leaf.getValues().get(poi).get(i);
+                    if(v.equals(value)){
+                        leaf.getValues().get(poi).remove(i);
+                    }
+                    if(leaf.getValues().get(poi).isEmpty()){
+                        leaf.getValues().remove(poi);
+                    }
+                }
+            }
+            //key不存在则二分定位插入
+            else{
+                poi = - poi - 1;
+                List<V> newList = new ArrayList<>();
+                newList.add(value);
+                leaf.getValues().add(poi,newList);
+                if(head == null || (head.getKeys().get(0).compareTo(key) > 0 )){
+                    head = leaf;
+                }
+            }
+            //如果key的数量到达阶数M（设置为8）,开始分裂
+            if(leaf.getValues().size() > rank){
+                split(leaf);
+            }
+        }
 
     }
 
@@ -144,6 +211,8 @@ public class BPlusTree<K extends Comparable<K>,V> {
         }
         return null;
     }
+
+
 
     /**
      * 范围查询主函数

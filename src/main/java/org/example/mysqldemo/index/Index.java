@@ -16,17 +16,18 @@ public class Index <K extends Comparable, V>{
     private String column;
     private BPlusTree bPlusTree;
 
+    //插入索引数据
     public void insert(V value,String rowId){
         bPlusTree.insert(bPlusTree.getRoot(), (Comparable) value,rowId);
     }
 
 
 
-    //todo
-    public void delete(Expression expression,String column){
-
+    //todo删除该索引
+    public void delete(){
+        this.bPlusTree = null;
     }
-    //todo
+    //todo根据条件搜索返回索引数据集
     public List<String> search(Expression expression,String column){
         List<String> list = (List<String>) bPlusTree.search(expression,column).stream()
                 .collect(Collectors.toList());
@@ -35,7 +36,9 @@ public class Index <K extends Comparable, V>{
     }
 
     public Index(String column){
+
         this.column = column;
+
     }
 
 

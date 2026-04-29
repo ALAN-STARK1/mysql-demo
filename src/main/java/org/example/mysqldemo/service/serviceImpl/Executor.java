@@ -5,6 +5,7 @@ import org.example.mysqldemo.Parser.DeleteParser;
 import org.example.mysqldemo.Parser.InsertParser;
 import org.example.mysqldemo.Parser.SelectParser;
 import org.example.mysqldemo.Parser.UpdateParser;
+import org.example.mysqldemo.entity.ast.ConditionNode;
 import org.example.mysqldemo.entity.ast.Expression;
 import org.example.mysqldemo.index.Index;
 import org.example.mysqldemo.service.IndexManager;
@@ -33,7 +34,6 @@ public class Executor {
 
     private final TransactionManager tx;
 
-    private final ExpressionSearcher expressionSearcher;
 
     public void executeInsert(String sql) {
         InsertParser parser = new InsertParser();
@@ -54,16 +54,8 @@ public class Executor {
                     //查询原索引列表中是否存在对应值
                     //如果有，就添加到集合中
                     //否则就新建一个indexes集合并添加到列表中
-                    List<String> res = indexes.get(insertQuery.getTable()).get(column).getBuckets().get(insertQuery.getValue());
-                    if(res == null) {
-                        res = new ArrayList<>();
-                    }
-                    if(!res.contains(id)) {
-                        res.add(id);
-                    }
-
-                    //插入列到索引
-                    indexes.get(insertQuery.getTable()).get(column).getBuckets().put(insertQuery.getValue(), res);
+                    Index index = indexes.get(insertQuery.getTable()).get(column);
+                    index.insert(insertQuery.getValue().get(i),id);
                 }
             }
 
@@ -79,7 +71,7 @@ public class Executor {
         //查询是否在索引能够找到列
         String table = selectQuery.getTable();
         Expression expression = selectQuery.getExpression();
-        Set<String> ids = expressionSearcher.search(table,expression);
+        Set<String> ids = indexManager.search(table,expression);
         //第一次索引筛选后的数据
         List<Row> candidates = null;
 

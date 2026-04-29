@@ -14,6 +14,7 @@ public class ExpressionAnalyzer {
         if(expression instanceof  ConditionNode){
             return (ConditionNode) expression;
         }
+
         return null;
     }
 

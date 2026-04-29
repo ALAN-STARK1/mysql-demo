@@ -191,7 +191,7 @@ public class JsonStorageEngine {
         //判断ast是否适合索引查找
         if(query.getExpression() != null && query.getExpression() instanceof ConditionNode){
             ConditionNode node = (ConditionNode) query.getExpression();
-            List<String> searched = indexManager.search(query.getTable(), node.getColumn(),node.getOperator(), node.getValue());
+            Set<String> searched = indexManager.search(query.getTable(), query.getExpression());
             if(searched != null){
                 //从数据库中搜索出所有索引对应数据
                 List<Row> rows = loadTable(query.getTable());

@@ -3,6 +3,8 @@ package org.example.mysqldemo.index;
 import lombok.Data;
 import lombok.RequiredArgsConstructor;
 import org.example.mysqldemo.entity.ast.Expression;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.stereotype.Component;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -11,13 +13,16 @@ import java.util.stream.Collectors;
 
 @RequiredArgsConstructor
 @Data
+@Component
 public class Index <K extends Comparable, V>{
 
     private String column;
-    private BPlusTree bPlusTree;
+    private BPlusTree bPlusTree = new BPlusTree();
+    private Integer version = 0;
 
     //插入索引数据
     public void insert(V value,String rowId){
+        this.version++;
         bPlusTree.insert(bPlusTree.getRoot(), (Comparable) value,rowId);
     }
 

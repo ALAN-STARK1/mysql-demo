@@ -34,6 +34,8 @@ public class JsonStorageEngine {
 
     private final ExpressionAnalyzer expressionAnalyzer;
 
+    private final Object lock = new Object();
+
 
 
     @PostConstruct
@@ -47,13 +49,12 @@ public class JsonStorageEngine {
         if(file.length()==0){
             return;
         }
-
-        try {
-            indexManager.setIndexes(mapper.readValue(file, new TypeReference<>() {
-            }));
-        } catch (IOException e) {
-            throw new RuntimeException(e);
-        }
+            try {
+                indexManager.setIndexes(mapper.readValue(file, new TypeReference<>() {
+                }));
+            } catch (IOException e) {
+                throw new RuntimeException(e);
+            }
     }
 
     public void saveIndex(Map<String, Map<String, Index>> indexes){
@@ -68,7 +69,7 @@ public class JsonStorageEngine {
 
         try{
             mapper.writerWithDefaultPrettyPrinter().writeValue(file,indexes);
-        }catch(IOException e){
+        } catch(IOException e){
             throw new RuntimeException(e);
         }
 
@@ -82,13 +83,14 @@ public class JsonStorageEngine {
        String table = query.getTable();
        List<String> columns = query.getColumn();
        List<String> values = query.getValue();
-        try{
+       synchronized (lock) {
+       try{
             //获取表中所有行
            List<Row> rows = loadTable(table);
 
            //填写一个新行
            Row row = new Row();
-            Map<String, Map<String, Index>> indexes = indexManager.getIndexes();
+//            Map<String, Map<String, Index>> indexes = indexManager.getIndexes();
            for(int i = 0; i < columns.size(); i++ ){
 
                row.put(columns.get(i),values.get(i));
@@ -103,6 +105,7 @@ public class JsonStorageEngine {
 
        } catch (Exception e){
             e.printStackTrace();
+       }
        }
 
     }

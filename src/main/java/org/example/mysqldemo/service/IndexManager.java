@@ -24,6 +24,7 @@ public class IndexManager {
         Index index = new Index(column);
 
         for(Row row:rows){
+
             index.insert(
                     row.get(column),
                     row.get("id")
@@ -39,34 +40,85 @@ public class IndexManager {
             return null;
         }
 
-        return search(table,expression);
+        while(true){
+
+            Set<Index> indexList = getExpressionIndexes(table,expression);
+            Map<Index, Integer> versionSnapshot = new HashMap<>();
+            if (indexList != null) {
+                for (Index index : indexList) {
+                    versionSnapshot.put(index, index.getVersion());
+                }
+            }
+
+            Set<String> result = search(table,expression);
+
+            boolean valid = true;
+            if (indexList != null) {
+                for (Index index : indexList) {
+                    if (!versionSnapshot.get(index).equals(index.getVersion())) {
+                        valid = false;
+                        break;
+                    }
+                }
+            }
+            if(valid){
+                return result;
+            }
+
+        }
+
 
     }
 
-    //条件辅助函数,处理部分节点使用索引问题
-    public Set<String> search(String table, Expression expr){
+    private Set<Index> getExpressionIndexes(String table,Expression expr){
+        Set<Index> result = new HashSet<>();
         if(expr instanceof ConditionNode){
             ConditionNode node = (ConditionNode) expr;
             if(!indexes.get(table).containsKey(node.getColumn())){
                 return null;
             }
-            Index index =  indexes.get(table).get(node.getColumn());
-            return index.getBPlusTree().search(expr,index.getColumn());
+            result.add(indexes.get(table).get(node.getColumn()));
         }
         else if(expr instanceof AndNode){
             AndNode andNode = (AndNode)expr;
-            Set<String> result1 = search(table,andNode.getLeft());
-            Set<String> result2 = search(table,andNode.getRight());
-            result1.retainAll(result2);
-            return result1;
+            result.addAll(getExpressionIndexes(table,andNode.getLeft()));
+            result.addAll(getExpressionIndexes(table,andNode.getRight()));
         }
         else if(expr instanceof OrNode){
             OrNode orNode = (OrNode)expr;
-            Set<String> result1 = search(table,orNode.getLeft());
-            Set<String> result2 = search(table,orNode.getRight());
-            result1.addAll(result2);
-            return result1;
+            result.addAll(getExpressionIndexes(table,orNode.getLeft()));
+            result.addAll(getExpressionIndexes(table,orNode.getRight()));
         }
+        return result;
+    }
+
+    //条件辅助函数,处理部分节点使用索引问题
+    public Set<String> search(String table, Expression expr){
+        Map<String,Expression> columnExprMap = splitByColumn(expr);
+
+        Set<String> finalResult = null;
+
+        for(String column :  columnExprMap.keySet()){
+            Expression colExpr = columnExprMap.get(column);
+
+            Index index = indexes.get(table).get(column);
+            if(index == null) continue;
+            Set<String> partial = index.getBPlusTree()
+                    .search(colExpr,column);
+
+            if(finalResult == null){
+                finalResult = partial;
+            } else {
+                finalResult.retainAll(partial);
+            }
+        }
+
+        return finalResult;
+    }
+
+
+    private Map<String,Expression> splitByColumn(Expression expr){
+    //todo
         return null;
     }
 

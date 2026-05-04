@@ -1,71 +1,82 @@
 package org.example.mysqldemo.index;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import lombok.Data;
 import org.example.mysqldemo.entity.ast.AndNode;
 import org.example.mysqldemo.entity.ast.ConditionNode;
 import org.example.mysqldemo.entity.ast.Expression;
 import org.example.mysqldemo.entity.ast.OrNode;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.stereotype.Component;
 
 import java.util.*;
+import java.util.concurrent.locks.Lock;
+import java.util.concurrent.locks.ReadWriteLock;
+import java.util.concurrent.locks.ReentrantReadWriteLock;
 
+@Component
 @Data
 public class BPlusTree<K extends Comparable<K>,V> {
     private int rank = 8;//阶数
+
     private Node<K,V> root;
+    @Autowired
     private LeafNode<K,V> head;
 
+    public BPlusTree() {
+        root = new LeafNode<>();
+    }
+
+    public void insert(Node<K,V> node, K key, V value) {
 
 
-    public void insert(Node<K,V> node,K key, V value) {
-        //查找叶子节点
+            //查找叶子节点
+            Node<K, V> child = node;
 
-        Node<K,V> child = node;
-        //获取到定位的子节点
-        while(!child.isLeaf()){
+            //获取到定位的子节点
+            while (!child.isLeaf()) {
 
-            InternalNode<K,V> internal = (InternalNode<K,V>) child;
+                InternalNode<K, V> internal = (InternalNode<K, V>) child;
 
-            //定位节点插入位置
-            int poi = Collections.binarySearch(node.getKeys(),key);
+                //定位节点插入位置
+                int poi = Collections.binarySearch(internal.getKeys(), key);
 
-            //如果key存在
-            if(poi >= 0){
-                poi++;
-                child = internal.getChildren().get(poi);
+                //如果key存在
+                if (poi >= 0) {
+                    poi++;
+                    child = internal.getChildren().get(poi);
+                } else {
+                    poi = -poi - 1;
+                    //定位到下一层
+                    child = internal.getChildren().get(poi);
+                }
+
             }
-            else{
-                poi = - poi - 1;
-                //定位到下一层
-                child = internal.getChildren().get(poi);
-            }
-        }
 
 
-        if(child.isLeaf()){
-            LeafNode<K,V> leaf =  (LeafNode<K,V>) node;
-            int poi = Collections.binarySearch(node.getKeys(),key);
-            // 把RowID加入List
-            if(poi >= 0){
-                leaf.getValues().get(poi).add(value);
-            }
-            //key不存在则二分定位插入
-            else{
-                poi = - poi - 1;
-                List<V> newList = new ArrayList<>();
-                newList.add(value);
-                leaf.getValues().add(poi,newList);
-                if(head == null || (head.getKeys().get(0).compareTo(key) > 0 )){
-                    head = leaf;
+            if (child.isLeaf()) {
+                LeafNode<K, V> leaf = (LeafNode<K, V>) child;
+                int poi = Collections.binarySearch(leaf.getKeys(), key);
+                // 把RowID加入List
+                if (poi >= 0) {
+                    leaf.getValues().get(poi).add(value);
+                }
+                //key不存在则二分定位插入
+                else {
+                    poi = -poi - 1;
+                    leaf.getKeys().add(poi, key);
+                    List<V> newList = new ArrayList<>();
+                    newList.add(value);
+                    leaf.getValues().add(poi, newList);
+                    if (head == null || (head.getKeys().get(0).compareTo(key) > 0)) {
+                        head = leaf;
+                    }
+                }
+                //如果key的数量到达阶数M（设置为8）,开始分裂
+                if (leaf.getKeys().size() > rank) {
+                    split(leaf);
                 }
             }
-            //如果key的数量到达阶数M（设置为8）,开始分裂
-            if(leaf.getValues().size() > rank){
-                split(leaf);
-            }
-        }
-
-
-
     }
 
     /**
@@ -76,191 +87,214 @@ public class BPlusTree<K extends Comparable<K>,V> {
      */
     public void deleteValue(Node<K,V> node,K key, V value){
         //查找叶子节点
+            Node<K, V> child = node;
+            //获取到定位的子节点
+            while (!child.isLeaf()) {
 
-        Node<K,V> child = node;
-        //获取到定位的子节点
-        while(!child.isLeaf()){
+                InternalNode<K, V> internal = (InternalNode<K, V>) child;
 
-            InternalNode<K,V> internal = (InternalNode<K,V>) child;
-
-            //定位节点插入位置
-            int poi = Collections.binarySearch(node.getKeys(),key);
-
-            //如果key存在
-            if(poi >= 0){
-                poi++;
-                child = internal.getChildren().get(poi);
+                //定位节点插入位置
+                int poi = Collections.binarySearch(internal.getKeys(), key);
+                int childIdx = poi >= 0 ? poi + 1 : -poi - 1;
+                child = internal.getChildren().get(childIdx);
             }
-            else{
-                poi = - poi - 1;
-                //定位到下一层
-                child = internal.getChildren().get(poi);
-            }
-        }
 
 
-        if(child.isLeaf()){
-            LeafNode<K,V> leaf =  (LeafNode<K,V>) node;
-            int poi = Collections.binarySearch(node.getKeys(),key);
-            // 把RowID加入List
-            if(poi >= 0){
-                if(leaf.getValues().get(poi).contains(value)){
+            if (child.isLeaf()) {
+                LeafNode<K, V> leaf = (LeafNode<K, V>) child;
+                int poi = Collections.binarySearch(leaf.getKeys(), key);
+                // 把RowID加入List
+                if (poi >= 0) {
+                    if (leaf.getValues().get(poi).contains(value)) {
 
-                }
-                for(int i = 0;i < leaf.getValues().get(poi).size();i++){
-                    V v = leaf.getValues().get(poi).get(i);
-                    if(v.equals(value)){
-                        leaf.getValues().get(poi).remove(i);
                     }
-                    if(leaf.getValues().get(poi).isEmpty()){
-                        leaf.getValues().remove(poi);
+                    for (int i = 0; i < leaf.getValues().get(poi).size(); i++) {
+                        // 移除对应的一条 rowId
+                        List<V> rowIdList = leaf.getValues().get(poi);
+                        rowIdList.remove(value);
+
+                        // 如果该key下没有任何rowId了：同步删掉 key 和 value 位置
+                        if (rowIdList.isEmpty()) {
+                            leaf.getKeys().remove(poi);
+                            leaf.getValues().remove(poi);
+                        }
                     }
                 }
-            }
-            //key不存在则二分定位插入
-            else{
-                poi = - poi - 1;
-                List<V> newList = new ArrayList<>();
-                newList.add(value);
-                leaf.getValues().add(poi,newList);
-                if(head == null || (head.getKeys().get(0).compareTo(key) > 0 )){
-                    head = leaf;
+                //key不存在则二分定位插入
+//            else{
+//                poi = - poi - 1;
+//                List<V> newList = new ArrayList<>();
+//                newList.add(value);
+//                leaf.getValues().add(poi,newList);
+//                if(head == null || (head.getKeys().get(0).compareTo(key) > 0 )){
+//                    head = leaf;
+//                }
+//            }
+                //如果key的数量到达阶数M（设置为8）,开始分裂
+                if (leaf.getKeys().size() > rank) {
+                    split(leaf);
                 }
             }
-            //如果key的数量到达阶数M（设置为8）,开始分裂
-            if(leaf.getValues().size() > rank){
-                split(leaf);
-            }
-        }
 
     }
 
     public void split(Node<K,V> node){
-        InternalNode<K,V> parent = (InternalNode<K,V>) node.getParent();
+        //  先获取父节点
+        Node<K, V> parent = node.getParent();
 
-        Node<K,V> rightNode;
+        if (parent == null) {
+            InternalNode<K, V> newRoot = new InternalNode<>();
+            node.setParent(newRoot);       // 旧节点认新根做父亲
+            newRoot.getChildren().add(node); // 新根把旧节点当孩子
+            this.root = newRoot;           // 整棵树的根换成新根
+            parent = newRoot;               // 把parent指向新根！
+        }
+
+
+        InternalNode<K, V> parentNode = (InternalNode<K, V>) parent;
+        Node<K, V> rightNode;
         K upKey;
 
-        if(node.isLeaf()){
-            LeafNode<K,V> leftLeaf  = (LeafNode<K,V>) node;
-            LeafNode<K,V> rightLeaf = new LeafNode<>();
-            int mid = leftLeaf.getKeys().size() / 2;
-            rightLeaf.getKeys().addAll(new ArrayList<>(leftLeaf.getKeys().size()));
-            rightLeaf.getValues().addAll(new ArrayList<>(leftLeaf.getValues().subList(mid, leftLeaf.getValues().size())));
+        if (node.isLeaf()) {
+            LeafNode<K, V> leftLeaf = (LeafNode<K, V>) node;
+            LeafNode<K, V> rightLeaf = new LeafNode<>();
 
-            // 清理左节点
+            int mid = leftLeaf.getKeys().size() / 2;
+
+            // 复制右半部分
+            rightLeaf.getKeys().addAll(leftLeaf.getKeys().subList(mid, leftLeaf.getKeys().size()));
+            rightLeaf.getValues().addAll(leftLeaf.getValues().subList(mid, leftLeaf.getValues().size()));
+
+            // 清理左边
             leftLeaf.getKeys().subList(mid, leftLeaf.getKeys().size()).clear();
             leftLeaf.getValues().subList(mid, leftLeaf.getValues().size()).clear();
 
+            // 维护叶子链表
+            rightLeaf.setNext(leftLeaf.getNext());
+            leftLeaf.setNext(rightLeaf);
+
+            // 设置父节点
+            rightLeaf.setParent(parentNode);
             upKey = rightLeaf.getKeys().get(0);
             rightNode = rightLeaf;
 
-            rightLeaf.setNext(leftLeaf.getNext());
-            leftLeaf.setNext(rightLeaf);
-        }
-        else{
+        } else {
             InternalNode<K, V> leftInt = (InternalNode<K, V>) node;
             InternalNode<K, V> rightInt = new InternalNode<>();
+
             int mid = leftInt.getKeys().size() / 2;
+            upKey = leftInt.getKeys().get(mid);
 
-            upKey = leftInt.getKeys().get(mid); // 内部节点：中间 Key 上移，不留在子节点
+            // 迁移 keys & children
+            rightInt.getKeys().addAll(leftInt.getKeys().subList(mid + 1, leftInt.getKeys().size()));
+            rightInt.getChildren().addAll(leftInt.getChildren().subList(mid + 1, leftInt.getChildren().size()));
 
-            // 迁移 Key 和 Children
-            rightInt.getKeys().addAll(new ArrayList<>(leftInt.getKeys().subList(mid + 1, leftInt.getKeys().size())));
-            rightInt.getChildren().addAll(new ArrayList<>(leftInt.getChildren().subList(mid + 1, leftInt.getChildren().size())));
-
-            // 清理左节点
+            // 清理左边
             leftInt.getKeys().subList(mid, leftInt.getKeys().size()).clear();
             leftInt.getChildren().subList(mid + 1, leftInt.getChildren().size()).clear();
 
+            // 孩子认新父亲
+            for (Node<K, V> child : rightInt.getChildren()) {
+                child.setParent(rightInt);
+            }
+
+            rightInt.setParent(parentNode);
             rightNode = rightInt;
         }
 
-        int poi = Collections.binarySearch(parent.getKeys(), upKey);
-        // 因为是新分裂出来的，poi 理论上应该是负数（即 -(插入点) - 1）
-        int insertIndex = (poi >= 0) ? poi : -poi - 1;
+        // 4. 把提升的key插入父节点
+        int poi = Collections.binarySearch(parentNode.getKeys(), upKey);
+        int insertIndex = poi >= 0 ? poi : -poi - 1;
 
-        parent.getKeys().add(insertIndex, upKey);
-        parent.getChildren().add(insertIndex + 1, rightNode); // 新子节点永远在 Key 的右侧
-        rightNode.setParent(parent); // 记得维护新节点的父指针
+        parentNode.getKeys().add(insertIndex, upKey);
+        parentNode.getChildren().add(insertIndex + 1, rightNode);
 
-        // 4. 递归检查父节点是否也满了
-        if (parent.getKeys().size() >= rank) {
-            split(parent);
+        // 5. 父节点满了 → 递归分裂
+        if (parentNode.getKeys().size() >= rank) {
+            split(parentNode);
         }
-
     }
 
     public Set<V> search(Expression expr,String column){
-        if(expr instanceof ConditionNode){
-            Set<V> result = new HashSet();
-            return rangeSearch((ConditionNode)expr,column);
-        }
-        else if(expr instanceof AndNode){
-            AndNode andNode = (AndNode)expr;
-            Set<V> result1 = search(andNode.getLeft(),column);
-            Set<V> result2 = search(andNode.getRight(),column);
-            result1.retainAll(result2);
-            return result1;
-        }
-        else if(expr instanceof OrNode){
-            OrNode orNode = (OrNode)expr;
-            Set<V> result1 = search(orNode.getLeft(),column);
-            Set<V> result2 = search(orNode.getRight(),column);
-            result1.addAll(result2);
-        }
-        return null;
+//        todo在遍历树时，仅锁定当前正在操作的节点及其父节点，而不是锁定整棵树。当子节点确认不会触发分裂时，立即释放父节点的锁。
+
+            if (expr instanceof ConditionNode) {
+                Set<V> result = new HashSet();
+                return rangeSearch((ConditionNode) expr, column);
+            } else if (expr instanceof AndNode) {
+                AndNode andNode = (AndNode) expr;
+                Set<V> result1 = search(andNode.getLeft(), column);
+                Set<V> result2 = search(andNode.getRight(), column);
+                result1.retainAll(result2);
+                return result1;
+            } else if (expr instanceof OrNode) {
+                OrNode orNode = (OrNode) expr;
+                Set<V> result1 = search(orNode.getLeft(), column);
+                Set<V> result2 = search(orNode.getRight(), column);
+                result1.addAll(result2);
+                return result1;
+            }
+            return null;
     }
 
 
 
-    /**
-     * 范围查询主函数
-     * @param conditionNode 查询条件（包含列、操作符、值）
-     * @param column 当前索引对应的列名
-     */
-    public Set<V> rangeSearch(ConditionNode conditionNode, String column) {
-        if (root == null || !conditionNode.getColumn().equals(column)) {
-            return new HashSet<>();
+//    /**
+//     * 范围查询主函数
+//     * @param conditionNode 查询条件（包含列、操作符、值）
+//     * @param column 当前索引对应的列名
+//     */
+//    public Set<V> rangeSearch(ConditionNode conditionNode, String column) {
+//            if (root == null || !conditionNode.getColumn().equals(column)) {
+//                return new HashSet<>();
+//            }
+//
+//            String operator = conditionNode.getOperator();
+//            K targetKey = (K) conditionNode.getValue();
+//            Set<V> result = new HashSet<>();
+//
+//            // 1. 定位起始叶子节点
+//            // 对于 < 或 <=，从最左侧叶子开始扫描即可
+//            // 对于 > 或 >= 或 =，需要先搜索目标 key 所在的叶子
+//            LeafNode<K, V> currLeaf;
+//            if (operator.contains("<")) {
+//                currLeaf = findFirstLeaf(root);
+//            } else {
+//                currLeaf = findLeafNode(root, targetKey);
+//            }
+//
+//            // 2. 开始横向遍历叶子链表
+//            boolean keepScanning = true;
+//            while (currLeaf != null && keepScanning) {
+//                List<K> keys = currLeaf.getKeys();
+//                List<List<V>> values = currLeaf.getValues();
+//
+//                for (int i = 0; i < keys.size(); i++) {
+//                    K k = keys.get(i);
+//                    int cmp = k.compareTo(targetKey);
+//
+//                    if (checkCondition(cmp, operator)) {
+//                        // 满足条件，加入结果集
+//                        result.addAll(values.get(i));
+//                    } else if (shouldStopEarly(cmp, operator)) {
+//                        // 如果已经超过了查询范围（例如 > 查询时遇到了更小的值，或 < 查询遇到了更大的值）
+//                        keepScanning = false;
+//                        break;
+//                    }
+//                }
+//                currLeaf = currLeaf.getNext();
+//            }
+//
+//            return result;
+//    }
+
+    public Set<V> rangeSearch(Range<K> range){
+        Set<V> result = new HashSet();
+        LeafNode<K,V> leaf;
+
+        if(range.left != null) {
+
         }
-
-        String operator = conditionNode.getOperator();
-        K targetKey = (K) conditionNode.getValue();
-        Set<V> result = new HashSet<>();
-
-        // 1. 定位起始叶子节点
-        // 对于 < 或 <=，从最左侧叶子开始扫描即可
-        // 对于 > 或 >= 或 =，需要先搜索目标 key 所在的叶子
-        LeafNode<K, V> currLeaf;
-        if (operator.contains("<")) {
-            currLeaf = findFirstLeaf(root);
-        } else {
-            currLeaf = findLeafNode(root, targetKey);
-        }
-
-        // 2. 开始横向遍历叶子链表
-        boolean keepScanning = true;
-        while (currLeaf != null && keepScanning) {
-            List<K> keys = currLeaf.getKeys();
-            List<List<V>> values = currLeaf.getValues();
-
-            for (int i = 0; i < keys.size(); i++) {
-                K k = keys.get(i);
-                int cmp = k.compareTo(targetKey);
-
-                if (checkCondition(cmp, operator)) {
-                    // 满足条件，加入结果集
-                    result.addAll(values.get(i));
-                } else if (shouldStopEarly(cmp, operator)) {
-                    // 如果已经超过了查询范围（例如 > 查询时遇到了更小的值，或 < 查询遇到了更大的值）
-                    keepScanning = false;
-                    break;
-                }
-            }
-            currLeaf = currLeaf.getNext();
-        }
-
-        return result;
     }
 
 

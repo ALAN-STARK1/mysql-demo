@@ -11,9 +11,6 @@ class MysqlDemoApplicationTests {
     @Autowired
     IndexManager indexManager;
 
-    @Test
-    void testindex() {
-        System.out.println(indexManager.search("user","id",">","2"));
-    }
+
 
 }

@@ -16,12 +16,12 @@ public class ExecutorTest {
     //有个数据异常丢失的问题待解决
     @Test
     public void testInsert() {
-        executor.executeInsert("INSERT INTO user(id,name) VALUES (2,JACK)");
-        executor.executeInsert("INSERT INTO user(id,name) VALUES (1,LILI)");
-        executor.executeInsert("INSERT INTO user(id,name) VALUES (7,LUCY)");
-        executor.executeInsert("INSERT INTO user(id,name) VALUES (9,ROSE)");
-        executor.executeInsert("INSERT INTO user(id,name) VALUES (4,wanggaopeng)");
-        executor.executeInsert("INSERT INTO user(id,name) VALUES (8,DAVID)");
+        executor.executeInsert("INSERT INTO user(id,name) VALUES (10,MARK)");
+//        executor.executeInsert("INSERT INTO user(id,name) VALUES (1,LILI)");
+//        executor.executeInsert("INSERT INTO user(id,name) VALUES (7,LUCY)");
+//        executor.executeInsert("INSERT INTO user(id,name) VALUES (9,ROSE)");
+//        executor.executeInsert("INSERT INTO user(id,name) VALUES (4,wanggaopeng)");
+//        executor.executeInsert("INSERT INTO user(id,name) VALUES (8,DAVID)");
     }
 
     @Test

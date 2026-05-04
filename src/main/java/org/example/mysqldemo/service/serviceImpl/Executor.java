@@ -71,7 +71,8 @@ public class Executor {
         //查询是否在索引能够找到列
         String table = selectQuery.getTable();
         Expression expression = selectQuery.getExpression();
-        Set<String> ids = indexManager.search(table,expression);
+
+        Set<String> ids = indexManager.rangeSearch(table,expression);
         //第一次索引筛选后的数据
         List<Row> candidates = null;
 

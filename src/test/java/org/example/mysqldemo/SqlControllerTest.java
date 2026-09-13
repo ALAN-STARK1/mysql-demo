@@ -7,6 +7,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -31,18 +32,8 @@ public class SqlControllerTest {
     }
 
     @Test
-    public void selectWithPlainBody() throws Exception {
-        mockMvc.perform(post("/select")
-                        .contentType(MediaType.TEXT_PLAIN)
-                        .content(FULL_SQL))
-                .andExpect(status().isOk());
-    }
-
-    @Test
-    public void selectWithSqlPrefixedPlainBody() throws Exception {
-        mockMvc.perform(post("/select")
-                        .contentType(MediaType.TEXT_PLAIN)
-                        .content("sql=" + FULL_SQL))
+    public void selectWithQueryParam() throws Exception {
+        mockMvc.perform(get("/select").param("sql", FULL_SQL))
                 .andExpect(status().isOk());
     }
 

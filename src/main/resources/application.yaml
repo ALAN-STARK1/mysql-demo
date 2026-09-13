@@ -3,5 +3,7 @@ spring:
     name: mysqlDemo
 server:
   port: 8080
-
-
+  tomcat:
+    relaxed-query-chars:
+      - "<"
+      - ">"

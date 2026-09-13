@@ -48,6 +48,12 @@ public class JsonStorageEngine {
     /** 表级内存缓存（事务脏读对本进程可见；单活事务下可接受） */
     private final Map<String, List<Row>> tableCache = new HashMap<>();
 
+    /**
+     * 主键哈希回表：table -> (id -> Row)。
+     * 与 tableCache 中 Row 为同一引用；二级索引命中 id 后 O(1) 取行，避免全表嵌套扫描。
+     */
+    private final Map<String, Map<String, Row>> pkIndex = new HashMap<>();
+
     /** 事务内被修改过、待 COMMIT 刷盘的表 */
     private final Set<String> dirtyTables = new LinkedHashSet<>();
 
@@ -84,7 +90,7 @@ public class JsonStorageEngine {
             if (TxCommitIntent.STATUS_COMMITTING.equals(intent.getStatus())) {
                 restoreFromBackupUnlocked(intent.getDirtyTables());
                 deleteCommitIntentUnlocked();
-                tableCache.clear();
+                clearTableCachesUnlocked();
                 reloadIndexFromDiskUnlocked();
             } else if (TxCommitIntent.STATUS_COMMITTED.equals(intent.getStatus())) {
                 // 提交已完成但清理中断：删 bak 与意图即可
@@ -142,7 +148,7 @@ public class JsonStorageEngine {
             delayPersist.set(false);
             dirtyTables.clear();
             if (invalidateCache) {
-                tableCache.clear();
+                clearTableCachesUnlocked();
             }
         } finally {
             rwLock.writeLock().unlock();
@@ -233,7 +239,7 @@ public class JsonStorageEngine {
                     : new ArrayList<>(dirtyTables);
             restoreFromBackupUnlocked(tables);
             deleteCommitIntentUnlocked();
-            tableCache.clear();
+            clearTableCachesUnlocked();
             reloadIndexFromDiskUnlocked();
         } finally {
             rwLock.writeLock().unlock();
@@ -244,10 +250,26 @@ public class JsonStorageEngine {
     public void invalidateTableCache() {
         rwLock.writeLock().lock();
         try {
-            tableCache.clear();
+            clearTableCachesUnlocked();
         } finally {
             rwLock.writeLock().unlock();
         }
+    }
+
+    /** 测试用：主键映射中的行数（表未加载时为 0） */
+    public int primaryKeyCount(String table) {
+        rwLock.readLock().lock();
+        try {
+            Map<String, Row> map = pkIndex.get(table);
+            return map == null ? 0 : map.size();
+        } finally {
+            rwLock.readLock().unlock();
+        }
+    }
+
+    private void clearTableCachesUnlocked() {
+        tableCache.clear();
+        pkIndex.clear();
     }
 
     public void saveIndex(Map<String, Map<String, Index>> indexes) {
@@ -302,8 +324,9 @@ public class JsonStorageEngine {
             indexManager.insert(query.getTable(), row);
 
             rows.add(row);
+            pkPutUnlocked(table, row);
 
-            saveTableUnlocked(table, rows);
+            saveTableUnlocked(table, rows, false);
         } catch (RuntimeException e) {
             throw e;
         } catch (Exception e) {
@@ -325,11 +348,38 @@ public class JsonStorageEngine {
     private List<Row> loadTableUnlocked(String table) {
         List<Row> cached = tableCache.get(table);
         if (cached != null) {
+            ensurePkIndexUnlocked(table, cached);
             return cached;
         }
         List<Row> fromDisk = loadTableFromDisk(table);
         tableCache.put(table, fromDisk);
+        rebuildPkIndexUnlocked(table, fromDisk);
         return fromDisk;
+    }
+
+    private void ensurePkIndexUnlocked(String table, List<Row> rows) {
+        if (!pkIndex.containsKey(table)) {
+            rebuildPkIndexUnlocked(table, rows);
+        }
+    }
+
+    private void pkPutUnlocked(String table, Row row) {
+        if (row == null || row.get("id") == null) {
+            return;
+        }
+        pkIndex.computeIfAbsent(table, t -> new HashMap<>()).put(row.get("id"), row);
+    }
+
+    private void rebuildPkIndexUnlocked(String table, List<Row> rows) {
+        Map<String, Row> map = new HashMap<>();
+        if (rows != null) {
+            for (Row row : rows) {
+                if (row != null && row.get("id") != null) {
+                    map.put(row.get("id"), row);
+                }
+            }
+        }
+        pkIndex.put(table, map);
     }
 
     private List<Row> loadTableFromDisk(String table) {
@@ -360,7 +410,17 @@ public class JsonStorageEngine {
     }
 
     private void saveTableUnlocked(String table, List<Row> rows) {
+        saveTableUnlocked(table, rows, true);
+    }
+
+    /**
+     * @param rebuildPkIndex false 表示调用方已增量维护主键映射，避免整表 O(n) 重建
+     */
+    private void saveTableUnlocked(String table, List<Row> rows, boolean rebuildPkIndex) {
         tableCache.put(table, rows);
+        if (rebuildPkIndex) {
+            rebuildPkIndexUnlocked(table, rows);
+        }
         if (delayPersist.get()) {
             dirtyTables.add(table);
             return;
@@ -553,19 +613,20 @@ public class JsonStorageEngine {
     }
 
     private List<Row> selectQueryByIndexUnlocked(String table, List<String> ids) {
-        List<Row> tableData = loadTableUnlocked(table);
+        // 确保表已加载且 pkIndex 就绪；回表走哈希，不再全表嵌套扫描
+        loadTableUnlocked(table);
+        Map<String, Row> byId = pkIndex.getOrDefault(table, Collections.emptyMap());
         List<Row> result = new ArrayList<>();
         if (ids == null || ids.isEmpty()) {
             return result;
         }
-        for (Row row : tableData) {
-            if (row == null || row.get("id") == null) {
+        for (String id : ids) {
+            if (id == null) {
                 continue;
             }
-            for (String id : ids) {
-                if (id != null && id.equals(row.get("id"))) {
-                    result.add(row);
-                }
+            Row hit = byId.get(id);
+            if (hit != null) {
+                result.add(hit);
             }
         }
         return result;
@@ -585,24 +646,7 @@ public class JsonStorageEngine {
         if (query.getExpression() != null && query.getExpression() instanceof ConditionNode) {
             Set<String> searched = indexManager.search(query.getTable(), query.getExpression());
             if (searched != null) {
-                List<Row> rows = loadTableUnlocked(query.getTable());
-
-                Map<String, Row> rowMap = new HashMap<>();
-
-                for (Row row : rows) {
-                    if (row == null || row.get("id") == null) {
-                        continue;
-                    }
-                    rowMap.put(row.get("id"), row);
-                }
-
-                for (String id : searched) {
-                    Row hit = rowMap.get(id);
-                    if (hit != null) {
-                        result.add(hit);
-                    }
-                }
-                return result;
+                return selectQueryByIndexUnlocked(query.getTable(), new ArrayList<>(searched));
             }
         }
 
